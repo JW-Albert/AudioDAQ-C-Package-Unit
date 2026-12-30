@@ -1,127 +1,82 @@
-# AudioDAQ C Package Unit
+# AudioDAQ-C-Package-Unit
 
-AudioDAQ C Package Unit 是一個用於音訊數據採集與處理的 C 語言工具包。該專案提供了輕量、高效的函式庫，方便開發者在嵌入式系統和應用程式中進行音訊數據的處理。
-系統環境： Debian 12
+在 Linux 上用 ALSA 同時從兩個音效裝置錄音，把取樣值分段存成 CSV 的 C++ 命令列程式。
 
-## 功能特點
+如果同時需要 NI-DAQmx 採集，請改用 [DAQ-Utility](https://github.com/JW-Albert/DAQ-Utility)。它使用同一份 `AudioDAQ` 類別，並改為每收到一塊資料就寫檔。
 
-- 支援多種音訊格式的讀取與處理
-- 提供靈活的 API 以實現定制化功能
-- 高效的數據採集與處理流程
-- 可擴展性強，適用於多種應用場景
+## 驗證狀態
 
-## 安裝方式
+- 開發環境為 Debian 12。
+- 音效裝置實機：尚未驗證，repo 內沒有測試紀錄。
+- 沒有模擬模式。兩個裝置都要存在，缺少任一個時程式會直接終止。
 
-要使用此工具包，請按照以下步驟進行安裝：
+## 快速開始
 
-1. **克隆此專案到本地目錄：**
-   ```bash
-   git clone https://github.com/JW-Albert/AudioDAQ_C_Package_Unit.git
-   ```
+需要 `g++`（支援 C++17）、`make` 與 ALSA 開發套件：
 
-2. **進入專案目錄：**
-   ```bash
-   cd AudioDAQ_C_Package_Unit
-   ```
-
-3. **編譯專案：**
-   使用 `make` 進行自動化編譯：
-   ```bash
-   make
-   ```
-
-4. **運行程式：**
-   編譯完成後，您可以直接運行可執行檔案。
-   ```bash
-   ./nidaq
-   ```
-
-## 文件結構
-
-專案包含以下主要目錄與檔案：
-
-- `main.cpp`：包含工具包的實作檔案。
-- `Makefile`：G++ 編譯文件。
-- `include/`：包含所有公共標頭檔案。
-- `output/`：請確保這個資料夾是存在的，否則資料會無法存儲。
-- `API/`：ini 組態檔存放位置。
-- `Makeconfig/`：ini 組態檔製作器(需要用 make 編譯)。
-
-## ALSA 設置指南
-
-### 1. 安裝 ALSA 開發套件
-
-在 Linux 系統中，使用 ALSA 來開發音訊應用程式之前，首先需要安裝 ALSA 開發相關的套件。這些套件包括 `libasound2-dev`，它包含了 ALSA 的開發庫和標頭檔案。
-
-#### 安裝指令
 ```bash
-sudo apt update
-sudo apt install libasound2-dev
+sudo apt install g++ make libasound2-dev
+git clone https://github.com/JW-Albert/AudioDAQ-C-Package-Unit.git
+cd AudioDAQ-C-Package-Unit
+make
+./main
 ```
-- `libasound2-dev`：這是 ALSA 的開發庫，包含了你需要的標頭檔案和靜態庫/動態庫。
 
-### 2. 設定音訊設備權限
+啟動後終端會持續印出兩個裝置的 `Program Count`，並在 `output/AudioDAQ_1/` 與 `output/AudioDAQ_2/` 產生 CSV。按 `Ctrl+C` 結束。請在專案根目錄執行，並保留 `output/` 的子目錄，程式不會自動建立。
 
-在 Linux 系統上，通常需要對音訊設備擁有適當的權限才能進行錄音或播放。這通常涉及到將用戶添加到 `audio` 群組中，這樣用戶才能訪問音訊設備。
+無法開啟裝置時，請看 [ALSA 設定](docs/alsa-setup.md)。
 
-#### 將用戶添加到 `audio` 群組
+## 設定
 
-1. 確認 `audio` 群組是否存在：
-   ```bash
-   grep audio /etc/group
-   ```
+| 檔案 | 欄位 | 說明 |
+|---|---|---|
+| `API/AudioDAQ_1.ini`、`API/AudioDAQ_2.ini` | `device` | 裝置在偵測清單中的編號，從 0 開始 |
+| 同上 | `sampleRate` | 要求的取樣率，單位 Hz。實際值由 ALSA 決定，啟動時會印出 |
+| `API/Master.ini` | `second` | 每個 CSV 包含幾塊資料，每塊約 1 秒 |
 
-2. 將當前用戶添加到 `audio` 群組：
-   ```bash
-   sudo usermod -aG audio $USER
-   ```
+有兩個工具可以產生這些檔案，都必須在自己的目錄內執行：
 
-3. 重新連接 SSH
-   ```bash
-   ssh username@hostname
-   ```
-
-4. 列出音訊設備
-   ```bash
-   aplay -l
-   ```
-
-此步驟會確保你的用戶有權限訪問音訊設備，例如 `/dev/snd/` 下的音訊設備。
-
-### 3. 編譯程式
-
-使用 `gcc` 編譯這個程式，你需要告訴編譯器鏈接 ALSA 庫。你可以使用以下命令：
-
-#### 編譯指令
 ```bash
-g++ -o main main.cpp -lasound
+cd AudioDAQ_ini_Maker
+make
+./main
 ```
-- `main.cpp` 是你的 C++ 程式文件。
-- `-o main` 指定編譯後的輸出檔案名稱。
-- `-lasound` 是鏈接 ALSA 庫的參數，告訴編譯器在編譯過程中鏈接 `libasound.so`。
 
-### 4. 故障排除
+`AudioDAQ_ini_Maker` 會列出裝置，並詢問編號與取樣率。主程式固定使用兩個裝置，所以要選兩次，再輸入 `q`。編號只接受一位數，兩個裝置會套用相同的取樣率。
 
-- **音訊設備權限問題**：
-  如果你無法訪問音訊設備，請確保你的用戶已經被添加到 `audio` 群組中。
-  
-  使用以下命令檢查你的用戶是否在 `audio` 群組中：
-  ```bash
-  groups $USER
-  ```
-  如果沒有 `audio` 群組，可以使用以下指令將用戶添加到 `audio` 群組：
-  ```bash
-  sudo usermod -aG audio $USER
-  ```
+`Master_ini_Maker` 的用法相同，用來設定 `second`。
 
-- **找不到音訊設備**：
-  請檢查系統中是否有音訊設備，並確保 ALSA 配置正確。
+## 輸出格式
 
-### 5. 參考資料
+- 檔名為 `YYYY_MM_DD_HH_MM_SS_mmm.csv`，時間是寫檔時間。
+- 每列一個取樣值，範圍為 -32768 到 32767（16 位元、單聲道）。
+- 沒有標題列，也沒有時間戳。
 
-- [ALSA 官方文檔](https://www.alsa-project.org/)
-- [ALSA 開發者文檔](https://www.alsa-project.org/wiki/Docs)
+## 架構
 
-## 貢獻
+```mermaid
+flowchart LR
+    A1["音效裝置 1"] --> T1["擷取執行緒 1"]
+    A2["音效裝置 2"] --> T2["擷取執行緒 2"]
+    T1 --> M["主迴圈<br/>累積 N 塊"]
+    T2 --> M
+    M --> C1["output/AudioDAQ_1/"]
+    M --> C2["output/AudioDAQ_2/"]
+```
 
-我們歡迎所有對音訊處理有興趣的開發者參與貢獻此專案。若有改進建議或問題，請提交 issue 或 pull request。
+## 關鍵設計決策
+
+- **每個裝置一條擷取執行緒。** 讀取會等待裝置，分開後兩個裝置不會互相拖慢。代價是兩者沒有共同時脈，不能當成同步資料。
+- **每次讀取約 1 秒。** 減少讀取次數與寫檔判斷，代價是約 1 秒的延遲。
+- **裝置編號放在 INI。** 換裝置不必重新編譯，代價是音效卡順序改變後，編號可能指到別的裝置。
+
+## 限制
+
+- 資料累積到 `second` 塊才寫檔。按 `Ctrl+C` 時，尚未寫出的資料會遺失。
+- 擷取執行緒與主迴圈共用緩衝區但沒有鎖，可能漏塊或讀到不完整的資料。
+- 發生 overrun 時會印出訊息，但 CSV 內沒有標記遺失的位置。
+- 主迴圈沒有等待，會持續占用一個 CPU 核心。
+
+## 授權
+
+本 repo 目前沒有 `LICENSE` 檔案。`include/iniReader/` 是 [inih](https://github.com/benhoyt/inih)，採 BSD-3-Clause，Copyright (C) 2009-2020 Ben Hoyt。
